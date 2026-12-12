@@ -20,6 +20,7 @@ h1 {
 
 .bus-map {
   position: relative;
+  height: clamp(22rem, 60vh, 36rem);
   overflow: hidden;
   margin-bottom: 1rem;
   border-block: 1px solid #ccd7e0;
@@ -27,7 +28,7 @@ h1 {
 }
 
 .bus-map-canvas {
-  height: clamp(22rem, 60vh, 36rem);
+  height: 100%;
 }
 
 .route-key {
@@ -174,8 +175,13 @@ h1 {
   z-index: 4;
 }
 
-.map-unavailable {
-  margin: 1rem;
+.map-message {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
 }
 
 .routes {

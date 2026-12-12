@@ -39,9 +39,11 @@ function App() {
     <main className="tracker">
       <h1>Winchburgh bus tracker</h1>
 
-      <Suspense fallback={<p role="status">Loading map…</p>}>
-        <BusMap buses={buses} selectedStopId={stopId} onStopSelect={selectMapStop} />
-      </Suspense>
+      <section className="bus-map" aria-label="Map of buses and bus stops">
+        <Suspense fallback={<p className="map-message" role="status">Loading map…</p>}>
+          <BusMap buses={buses} selectedStopId={stopId} onStopSelect={selectMapStop} />
+        </Suspense>
+      </section>
 
       <StopDepartures stopId={stopId} onChange={setStopId} />
 

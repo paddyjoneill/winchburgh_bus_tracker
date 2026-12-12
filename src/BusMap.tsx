@@ -195,7 +195,7 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
   }, [buses, onStopSelect])
 
   return (
-    <section className="bus-map" aria-label="Map of buses and bus stops">
+    <>
       <div className="bus-map-canvas" ref={container} hidden={unavailable} />
       {!unavailable && (
         <div className="route-key">
@@ -203,7 +203,7 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
           <span>X38</span>
         </div>
       )}
-      {unavailable && <p className="map-unavailable" role="status">The map couldn’t load. Choose a stop below to see departures.</p>}
-    </section>
+      {unavailable && <p className="map-message" role="status">The map couldn’t load. Choose a stop below to see departures.</p>}
+    </>
   )
 }
