@@ -19,6 +19,8 @@ Select a map marker or use the **Bus stop** list to see upcoming X19 and X38 dep
 2. Copy `.env.example` to `.env.local`. Set `EDINBURGH_TRACKER_API_BASE_URL` to the supplied URL prefix before `AreaSearch`. If the provider supplies a separate URL path token, set `EDINBURGH_TRACKER_API_KEY`. If it supplies a `User_Key` header value, set `EDINBURGH_TRACKER_USER_KEY`.
 3. Restart Vite. The page checks for nearby vehicles every 15 seconds. An empty list means the feed returned no matching vehicles in the configured area.
 
+Polling pauses when the page is hidden and resumes immediately when visible. A single named Cloudflare Durable Object shares in-flight requests and caches results in memory for 15 seconds, separately for positions and each requested stop. Cache expiry does no work until the next request. Restarting the object clears the cache. Wrangler configures the binding and SQLite-backed class on deployment.
+
 The development and preview servers use the same handler as the Cloudflare Worker for `/api/buses` and `/api/departures?stop=<NaPTAN code>`. Edinburgh Travel Tracker credentials are optional and stay server-side.
 
 ## Deploy from GitHub

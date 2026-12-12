@@ -1,5 +1,6 @@
+import { pollWhileVisible } from './pollWhileVisible'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { refreshInterval, routes } from './buses'
+import { routes } from './buses'
 import type { BusResponse } from './buses'
 import StopDepartures from './StopDepartures'
 import './App.css'
@@ -15,36 +16,21 @@ function App() {
     document.getElementById('stop-departures')?.scrollIntoView({ block: 'nearest' })
   }, [])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let timer: number | undefined
+  useEffect(() => pollWhileVisible(async signal => {
+    let next: BusResponse
 
-    async function loadBuses() {
-      let next: BusResponse
-
-      try {
-        const response = await fetch('/api/buses', { signal: controller.signal })
-        next = await response.json()
-        if (next.status !== 'ok' && next.status !== 'error') {
-          throw new Error('Unexpected bus tracker response')
-        }
-      } catch {
-        next = { status: 'error', message: 'Couldn’t reach the bus tracker server.' }
+    try {
+      const response = await fetch('/api/buses', { signal })
+      next = await response.json()
+      if (next.status !== 'ok' && next.status !== 'error') {
+        throw new Error('Unexpected bus tracker response')
       }
-
-      if (controller.signal.aborted) return
-
-      setResult(next)
-      timer = window.setTimeout(loadBuses, refreshInterval)
+    } catch {
+      next = { status: 'error', message: 'Couldn’t reach the bus tracker server.' }
     }
 
-    void loadBuses()
-
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [])
+    if (!signal.aborted) setResult(next)
+  }), [])
 
   const snapshot = result?.status === 'ok' ? result.snapshot : null
   const buses = snapshot?.buses ?? []

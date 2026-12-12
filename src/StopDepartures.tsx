@@ -1,5 +1,5 @@
+import { pollWhileVisible } from './pollWhileVisible'
 import { useEffect, useState } from 'react'
-import { refreshInterval } from './buses'
 import { winchburghStops } from './stops'
 import type { DeparturesResponse } from './stops'
 
@@ -12,34 +12,21 @@ const departureTime = new Intl.DateTimeFormat('en-GB', {
 function Departures({ stopId, stopName }: { stopId: string; stopName: string }) {
   const [result, setResult] = useState<DeparturesResponse | null>(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let timer: number | undefined
-
-    async function loadDepartures() {
-      let next: DeparturesResponse
-      try {
-        const query = new URLSearchParams({ stop: stopId })
-        const response = await fetch(`/api/departures?${query}`, { signal: controller.signal })
-        next = await response.json()
-        if (next.status !== 'error' && (next.status !== 'ok' || !Array.isArray(next.departures))) {
-          throw new Error('Unexpected departure response')
-        }
-      } catch {
-        next = { status: 'error', message: 'Couldn’t load departures. Trying again shortly.' }
+  useEffect(() => pollWhileVisible(async signal => {
+    let next: DeparturesResponse
+    try {
+      const query = new URLSearchParams({ stop: stopId })
+      const response = await fetch(`/api/departures?${query}`, { signal })
+      next = await response.json()
+      if (next.status !== 'error' && (next.status !== 'ok' || !Array.isArray(next.departures))) {
+        throw new Error('Unexpected departure response')
       }
-
-      if (controller.signal.aborted) return
-      setResult(next)
-      timer = window.setTimeout(loadDepartures, refreshInterval)
+    } catch {
+      next = { status: 'error', message: 'Couldn’t load departures. Trying again shortly.' }
     }
 
-    void loadDepartures()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [stopId])
+    if (!signal.aborted) setResult(next)
+  }), [stopId])
 
   if (!result) return <p className="empty-route" role="status">Loading departures…</p>
   if (result.status === 'error') return <p className="empty-route" role="status">{result.message}</p>

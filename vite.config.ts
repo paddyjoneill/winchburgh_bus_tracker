@@ -1,16 +1,17 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import type { Connect } from 'vite'
-import worker from './server/worker.ts'
+import { BusTracker } from './server/worker.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'EDINBURGH_TRACKER_')
 
+  const tracker = new BusTracker(null, env)
   const api: Connect.NextHandleFunction = async (request, response, next) => {
     try {
       const url = new URL(request.originalUrl ?? request.url ?? '/', 'http://localhost')
-      const result = await worker.fetch(new Request(url, { method: request.method }), env)
+      const result = await tracker.fetch(new Request(url, { method: request.method }))
       response.writeHead(result.status, Object.fromEntries(result.headers))
       response.end(await result.text())
     } catch (error) {
