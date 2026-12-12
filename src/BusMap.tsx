@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { layers, namedFlavor } from '@protomaps/basemaps'
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
 import type { LayerSpecification, LngLatBoundsLike } from 'maplibre-gl'
@@ -11,7 +11,6 @@ setWorkerUrl(workerUrl)
 
 const winchburghBounds: LngLatBoundsLike = [[-3.480, 55.952], [-3.446, 55.969]]
 const basemapBounds: [number, number, number, number] = [-3.84, 55.84, -3.05, 56.02]
-const panBounds: LngLatBoundsLike = [[-3.89, 55.69], [-2.82, 56.17]]
 
 function mapLayers(): LayerSpecification[] {
   const base = layers('basemap', namedFlavor('light'), { lang: 'en' })
@@ -38,6 +37,14 @@ function mapLayers(): LayerSpecification[] {
   return base
 }
 
+function reportAge(reportedAt?: number) {
+  if (reportedAt === undefined) return ''
+  const minutes = Math.floor((Date.now() - reportedAt) / 60_000)
+  if (minutes < 0) return ''
+  if (minutes === 0) return ' · Last reported less than a minute ago'
+  return ` · Last reported ${minutes} minute${minutes === 1 ? '' : 's'} ago`
+}
+
 function destinationCode(destination: string) {
   const place = destination
     .replace(/^part route\s*[-–—]\s*/i, '')
@@ -56,56 +63,45 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef(new Map<string, Marker>())
   const stopMarkersRef = useRef(new Map<string, Marker>())
-  const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
     const element = container.current
     if (!element) return
 
     const basemap = new URL(`${import.meta.env.BASE_URL}basemap/`, window.location.href).href
-    let map: MapLibreMap
-
-    try {
-      map = new MapLibreMap({
-        container: element,
-        bounds: winchburghBounds,
-        fitBoundsOptions: { padding: 24 },
-        maxBounds: panBounds,
-        maxZoom: 18,
-        renderWorldCopies: false,
-        scrollZoom: false,
-        dragRotate: false,
-        pitchWithRotate: false,
-        attributionControl: { compact: false },
-        style: {
-          version: 8,
-          glyphs: `${basemap}fonts/{fontstack}/{range}.pbf`,
-          sprite: `${basemap}sprites/light`,
-          sources: {
-            routes: {
-              type: 'geojson',
-              data: new URL('../routes.geojson', basemap).href,
-              attribution: 'Routes: <a href="https://bustimes.org/services/x19-winchburgh-edinburgh">Bustimes</a> · <a href="https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38">Midland Bluebird</a>',
-            },
-            basemap: {
-              type: 'vector',
-              tiles: [`${basemap}tiles/{z}/{x}/{y}.mvt`],
-              bounds: basemapBounds,
-              minzoom: 8,
-              maxzoom: 15,
-              attribution: '<a href="https://protomaps.com/">Protomaps</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-            },
+    const map = new MapLibreMap({
+      container: element,
+      bounds: winchburghBounds,
+      fitBoundsOptions: { padding: 24 },
+      maxBounds: basemapBounds,
+      maxZoom: 18,
+      renderWorldCopies: false,
+      scrollZoom: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      attributionControl: { compact: false },
+      style: {
+        version: 8,
+        glyphs: `${basemap}fonts/{fontstack}/{range}.pbf`,
+        sprite: `${basemap}sprites/light`,
+        sources: {
+          routes: {
+            type: 'geojson',
+            data: new URL('../routes.geojson', basemap).href,
+            attribution: 'Routes: <a href="https://bustimes.org/services/x19-winchburgh-edinburgh">Bustimes</a> · <a href="https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38">Midland Bluebird</a>',
           },
-          layers: mapLayers(),
+          basemap: {
+            type: 'vector',
+            tiles: [`${basemap}tiles/{z}/{x}/{y}.mvt`],
+            bounds: basemapBounds,
+            minzoom: 8,
+            maxzoom: 15,
+            attribution: '<a href="https://protomaps.com/">Protomaps</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+          },
         },
-      })
-    } catch {
-      let cancelled = false
-      queueMicrotask(() => {
-        if (!cancelled) setUnavailable(true)
-      })
-      return () => { cancelled = true }
-    }
+        layers: mapLayers(),
+      },
+    })
 
     map.addControl(new NavigationControl({ showCompass: false }))
     map.touchZoomRotate.disableRotation()
@@ -174,6 +170,7 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
       active.add(key)
       marker.setLngLat([bus.longitude, bus.latitude])
       const button = marker.getElement()
+      button.classList.toggle('last-known', !!bus.lastKnown)
       button.textContent = markerLabel
       let direction = ''
       if (bus.heading !== undefined) {
@@ -183,8 +180,9 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
         button.append(arrow)
         direction = ` · heading ${Math.round(bus.heading)}°`
       }
-      button.setAttribute('aria-label', `${markerLabel}${destination} · ${bus.name}${direction}`)
-      marker.getPopup().setText(`${bus.route}${destination} · ${bus.name}`)
+      const status = (bus.lastKnown ? ' · Last known position' : '') + reportAge(bus.reportedAt)
+      button.setAttribute('aria-label', `${markerLabel}${destination} · ${bus.name}${direction}${status}`)
+      marker.getPopup().setText(`${bus.route}${destination} · ${bus.name}${status}`)
     }
 
     for (const [key, marker] of markers) {
@@ -196,14 +194,11 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
 
   return (
     <>
-      <div className="bus-map-canvas" ref={container} hidden={unavailable} />
-      {!unavailable && (
-        <div className="route-key">
-          <span>X19</span>
-          <span>X38</span>
-        </div>
-      )}
-      {unavailable && <p className="map-message" role="status">The map couldn’t load. Choose a stop below to see departures.</p>}
+      <div className="bus-map-canvas" ref={container} />
+      <div className="route-key">
+        <span>X19</span>
+        <span>X38</span>
+      </div>
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { ProviderError, checkResponse, type Provider } from './provider.ts'
 import { operatorCodes, routes } from '../src/buses.ts'
 import type { BusPosition, BusResponse } from '../src/buses.ts'
 
@@ -62,15 +63,17 @@ function readBustimesPositions(payload: unknown): BusPosition[] {
   for (const item of payload as unknown[]) {
     if (!item || typeof item !== 'object') continue
 
-    const { id, service_id, coordinates, vehicle, destination, heading } = item as Record<string, unknown>
+    const { id, service_id, coordinates, vehicle, destination, heading, datetime } = item as Record<string, unknown>
     if (service_id !== 78620 || typeof id !== 'number' || !Number.isInteger(id)) continue
     const point = readPoint(coordinates)
     if (!point) continue
 
+    const reportedAt = typeof datetime === 'string' ? Date.parse(datetime) : NaN
     const name = vehicle && typeof vehicle === 'object' && 'name' in vehicle ? vehicle.name : undefined
     buses.set(id, {
       id: String(id),
       route: 'X19',
+      reportedAt: Number.isFinite(reportedAt) ? reportedAt : undefined,
       heading: readHeading(heading),
       name: typeof name === 'string' && name.trim() ? name.trim() : String(id),
       destination: typeof destination === 'string' ? destination.trim() || undefined : undefined,
@@ -117,17 +120,15 @@ async function fetchPositions(url: string, parse: (payload: unknown) => BusPosit
     redirect: 'manual',
     signal: AbortSignal.timeout(10_000),
   })
-  if (!response.ok) throw new Error('Vehicle feed request failed')
+  checkResponse(response)
   return parse(await response.json())
 }
 
-async function fetchRouteFeeds(): Promise<BusResponse> {
+async function fetchRouteFeeds(bustimes: Provider, bluebird: Provider): Promise<BusResponse> {
   const [x19, x38] = await Promise.allSettled([
-    fetchPositions(x19Url, readBustimesPositions),
-    fetchPositions(x38Url, readBluebirdPositions),
+    bustimes.vehicles(() => fetchPositions(x19Url, readBustimesPositions)),
+    bluebird.vehicles(() => fetchPositions(x38Url, readBluebirdPositions)),
   ])
-  if (x19.status === 'rejected') console.warn('X19 feed failed', x19.reason.message)
-  if (x38.status === 'rejected') console.warn('X38 feed failed', x38.reason.message)
   if (x19.status === 'rejected' && x38.status === 'rejected') {
     return { status: 'error', message: 'Couldn’t load live positions from Bustimes or Midland Bluebird.' }
   }
@@ -150,44 +151,48 @@ async function fetchRouteFeeds(): Promise<BusResponse> {
 }
 
 export async function fetchBuses(
+  bustimes: Provider,
+  bluebird: Provider,
+  edinburgh: Provider,
   baseUrl?: string,
   apiKey?: string,
   userKey?: string,
 ): Promise<BusResponse> {
   if (!baseUrl || (!apiKey && !userKey)) {
-    return fetchRouteFeeds()
+    return fetchRouteFeeds(bustimes, bluebird)
   }
 
   try {
-    const url = new URL(baseUrl)
-    if (url.protocol !== 'https:') throw new Error('HTTPS is required')
-    const prefix = url.pathname.replace(/\/$/, '')
-    const tokenPath = apiKey ? `/${encodeURIComponent(apiKey)}` : ''
-    url.pathname = `${prefix}${tokenPath}/AreaSearch`
-    url.search = new URLSearchParams({
-      ne_lat: String(bounds.north),
-      ne_long: String(bounds.east),
-      sw_lat: String(bounds.south),
-      sw_long: String(bounds.west),
-    }).toString()
+    const buses = await edinburgh.vehicles(async () => {
+      const url = new URL(baseUrl)
+      if (url.protocol !== 'https:') throw new Error('HTTPS is required')
+      const prefix = url.pathname.replace(/\/$/, '')
+      const tokenPath = apiKey ? `/${encodeURIComponent(apiKey)}` : ''
+      url.pathname = `${prefix}${tokenPath}/AreaSearch`
+      url.search = new URLSearchParams({
+        ne_lat: String(bounds.north),
+        ne_long: String(bounds.east),
+        sw_lat: String(bounds.south),
+        sw_long: String(bounds.west),
+      }).toString()
 
-    const headers = new Headers({ Accept: 'application/json' })
-    if (userKey) headers.set('User_Key', userKey)
+      const headers = new Headers({ Accept: 'application/json' })
+      if (userKey) headers.set('User_Key', userKey)
 
-    const response = await fetch(url, {
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(10_000),
+      const response = await fetch(url, {
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+      })
+
+      checkResponse(response)
+      return readPositions(await response.json())
     })
-
-    if (response.status === 401 || response.status === 403) {
+    return { status: 'ok', snapshot: { source: 'edinburgh', buses, checkedAt: new Date().toISOString() } }
+  } catch (error) {
+    if (error instanceof ProviderError && (error.status === 401 || error.status === 403)) {
       return { status: 'error', message: 'Edinburgh Travel Tracker rejected the API credentials.' }
     }
-    if (!response.ok) throw new Error('AreaSearch request failed')
-
-    const buses = readPositions(await response.json())
-    return { status: 'ok', snapshot: { source: 'edinburgh', buses, checkedAt: new Date().toISOString() } }
-  } catch {
     return { status: 'error', message: 'Couldn’t read the live positions from Edinburgh Travel Tracker.' }
   }
 }

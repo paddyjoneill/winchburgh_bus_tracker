@@ -1,5 +1,6 @@
+import { checkResponse, type Provider } from './provider.ts'
 import { operatorCodes, routes } from '../src/buses.ts'
-import type { Departure, DeparturesResponse } from '../src/stops.ts'
+import type { BusStop, Departure, DeparturesResponse } from '../src/stops.ts'
 import { bluebirdEstimates } from './bluebird-departures.ts'
 
 function readDepartures(payload: unknown, now: number): Departure[] {
@@ -46,31 +47,47 @@ function readTime(value: unknown): number | undefined {
   if (Number.isFinite(time)) return time
 }
 
-export async function fetchDepartures(stop: string): Promise<DeparturesResponse> {
-  try {
-    const [response, estimates] = await Promise.all([
-      fetch(`https://bustimes.org/stops/${stop}/times.json`, {
-        headers: { Accept: 'application/json' },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(10_000),
-      }),
-      bluebirdEstimates(stop).catch(() => []),
-    ])
-    if (!response.ok) throw new Error('Bustimes request failed')
-    const departures = readDepartures(await response.json(), Date.now())
-    for (const estimate of estimates) {
+async function bustimesDepartures(stop: string) {
+  const response = await fetch(`https://bustimes.org/stops/${stop}/times.json`, {
+    headers: { Accept: 'application/json' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(10_000),
+  })
+  checkResponse(response)
+  return readDepartures(await response.json(), Date.now())
+}
+
+export async function fetchDepartures(
+  { id, routes: stopRoutes }: BusStop, bustimes: Provider, bluebird: Provider,
+): Promise<DeparturesResponse> {
+  const [board, estimates] = await Promise.allSettled([
+    bustimes.departures(id, () => bustimesDepartures(id)),
+    stopRoutes.includes('X38') ? bluebird.departures(id, () => bluebirdEstimates(id)) : [],
+  ])
+
+  // Copy before merging so an operator prediction never mutates the cached timetable.
+  const departures = board.status === 'fulfilled' ? board.value.map(bus => ({ ...bus })) : []
+  if (estimates.status === 'fulfilled') {
+    for (const estimate of estimates.value) {
       const match = departures.find(bus => bus.route === 'X38' && bus.scheduled === estimate.scheduled)
       if (match) {
         match.due = estimate.due
         match.live = true
       } else {
-        // Bustimes can already have removed a late bus from its timetable.
+        // Late buses may already have disappeared from the timetable.
         departures.push(estimate)
       }
     }
-    departures.sort((a, b) => a.due.localeCompare(b.due))
-    return { status: 'ok', departures: departures.slice(0, 6) }
-  } catch {
-    return { status: 'error', message: 'Couldn’t get departure times from Bustimes. Trying again shortly.' }
   }
+
+  if (board.status === 'rejected' && !departures.length) {
+    return { status: 'error', message: 'Couldn’t load departures. Trying again shortly.' }
+  }
+  const warning = board.status === 'rejected'
+    ? 'Bustimes is unavailable. Only live X38 estimates are shown.'
+    : estimates.status === 'rejected'
+      ? 'Midland Bluebird estimates are unavailable. X38 times may be incomplete.'
+      : undefined
+  departures.sort((a, b) => a.due.localeCompare(b.due))
+  return { status: 'ok', departures: departures.slice(0, 6), warning }
 }

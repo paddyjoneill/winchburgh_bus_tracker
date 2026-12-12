@@ -1,5 +1,7 @@
 export const refreshInterval = 15_000
 
+export const positionLifetime = 120_000
+
 export const routes = [
   { number: 'X38', operator: 'McGill’s Midland Bluebird' },
   { number: 'X19', operator: 'Lothian Country' },
@@ -16,6 +18,9 @@ export type BusPosition = {
   name: string
   destination?: string
   heading?: number
+  reportedAt?: number
+  fetchedAt?: number
+  lastKnown?: boolean
   latitude: number
   longitude: number
 }

@@ -1,9 +1,5 @@
+import { checkResponse } from './provider.ts'
 import type { Departure } from '../src/stops.ts'
-
-const x38Stops = new Set([
-  '6290WB01', '6290WB02', '6290WB03', '6290WB04', '6290WB11', '6290WB12',
-  '6290WB13', '6290WB14', '6290WB15', '6290WB17', '6290WB28', '6290WB32',
-])
 
 const londonClock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit',
@@ -26,12 +22,11 @@ function clockTime(clock: string, reference: number) {
 }
 
 export async function bluebirdEstimates(stop: string): Promise<Departure[]> {
-  if (!x38Stops.has(stop)) return []
   const response = await fetch(`https://www.mcgillsscotlandeast.co.uk/stops/${stop}`, {
     redirect: 'manual',
     signal: AbortSignal.timeout(5000),
   })
-  if (!response.ok) throw new Error('Midland Bluebird board unavailable')
+  checkResponse(response)
   const html = await response.text()
   const timestamp = Date.parse(response.headers.get('date') ?? '') || Date.now()
   const estimates: Departure[] = []

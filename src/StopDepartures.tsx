@@ -1,5 +1,5 @@
-import { pollWhileVisible } from './pollWhileVisible'
-import { useEffect, useState } from 'react'
+import { fetchTrackerJson, pollWhileVisible } from './pollWhileVisible'
+import { useEffect, useState, type Ref } from 'react'
 import { winchburghStops } from './stops'
 import type { DeparturesResponse } from './stops'
 
@@ -16,8 +16,7 @@ function Departures({ stopId, stopName }: { stopId: string; stopName: string }) 
     let next: DeparturesResponse
     try {
       const query = new URLSearchParams({ stop: stopId })
-      const response = await fetch(`/api/departures?${query}`, { signal })
-      next = await response.json()
+      next = await fetchTrackerJson(`/api/departures?${query}`, signal)
       if (next.status !== 'error' && (next.status !== 'ok' || !Array.isArray(next.departures))) {
         throw new Error('Unexpected departure response')
       }
@@ -31,45 +30,54 @@ function Departures({ stopId, stopName }: { stopId: string; stopName: string }) 
   if (!result) return <p className="empty-route" role="status">Loading departures…</p>
   if (result.status === 'error') return <p className="empty-route" role="status">{result.message}</p>
   if (!result.departures.length) {
-    return <p className="empty-route" role="status">No upcoming X19 or X38 departures found.</p>
+    return <p className="empty-route" role="status">{result.warning ?? 'No upcoming X19 or X38 departures found.'}</p>
   }
 
   return (
-    <table aria-label={`Departures from ${stopName}`}>
-      <thead>
-        <tr>
-          <th scope="col">Bus</th>
-          <th scope="col">Destination</th>
-          <th scope="col">Due</th>
-        </tr>
-      </thead>
-      <tbody>
-        {result.departures.map(({ id, route, destination, due, live, scheduled }) => (
-          <tr key={id}>
-            <th scope="row">{route}</th>
-            <td>{destination}</td>
-            <td>
-              <time dateTime={due} className={live ? 'live-time' : undefined}>
-                {live && 'Live '}{departureTime.format(new Date(due))}
-              </time>
-              {live && scheduled ? (
-                <span className="departure-type">
-                  Scheduled <time dateTime={scheduled}>{departureTime.format(new Date(scheduled))}</time>
-                </span>
-              ) : !live && <span className="departure-type">Scheduled</span>}
-            </td>
+    <>
+      {result.warning && <p className="empty-route" role="status">{result.warning}</p>}
+      <table aria-label={`Departures from ${stopName}`}>
+        <thead>
+          <tr>
+            <th scope="col">Bus</th>
+            <th scope="col">Destination</th>
+            <th scope="col">Due</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {result.departures.map(({ id, route, destination, due, live, scheduled }) => (
+            <tr key={id}>
+              <th scope="row">{route}</th>
+              <td>{destination}</td>
+              <td>
+                <time dateTime={due} className={live ? 'live-time' : undefined}>
+                  {live && 'Live '}{departureTime.format(new Date(due))}
+                </time>
+                {live && scheduled ? (
+                  <span className="departure-type">
+                    Scheduled <time dateTime={scheduled}>{departureTime.format(new Date(scheduled))}</time>
+                  </span>
+                ) : !live && <span className="departure-type">Scheduled</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }
 
-export default function StopDepartures({ stopId, onChange }: { stopId: string; onChange: (id: string) => void }) {
+type StopDeparturesProps = {
+  ref?: Ref<HTMLElement>
+  stopId: string
+  onChange: (id: string) => void
+}
+
+export default function StopDepartures({ ref, stopId, onChange }: StopDeparturesProps) {
   const selectedStop = winchburghStops.find(({ id }) => id === stopId)
 
   return (
-    <section className="route stop-departures" id="stop-departures" aria-labelledby="stop-departures-heading">
+    <section ref={ref} className="route stop-departures" id="stop-departures" aria-labelledby="stop-departures-heading">
       <div className="stop-picker">
         <h2 id="stop-departures-heading">Next departures</h2>
         <label htmlFor="bus-stop">Bus stop</label>

@@ -1,4 +1,4 @@
-import { refreshInterval } from '../src/buses.ts'
+import { Provider, type CooldownStorage } from './provider.ts'
 import type { BusResponse } from '../src/buses.ts'
 import { winchburghStops } from '../src/stops.ts'
 import type { DeparturesResponse } from '../src/stops.ts'
@@ -20,24 +20,15 @@ function json(body: Result, status = body.status === 'error' ? 502 : 200) {
 // One named instance shares provider requests across all visitors.
 export class BusTracker {
   private readonly env: Env
-  private readonly cache = new Map<string, { expires: number; result: Promise<Result> }>()
+  private readonly bustimes: Provider
+  private readonly bluebird: Provider
+  private readonly edinburgh: Provider
 
-  constructor(_state: unknown, env: Env) {
+  constructor(state: { storage: { kv: CooldownStorage } } | null, env: Env) {
     this.env = env
-  }
-
-  private cached(key: string, load: () => Promise<Result>) {
-    const cached = this.cache.get(key)
-    if (cached && Date.now() < cached.expires) return cached.result
-
-    // Share the pending request, then start the freshness window on completion.
-    const entry = { expires: Infinity, result: load() }
-    this.cache.set(key, entry)
-    entry.result.then(
-      () => { entry.expires = Date.now() + refreshInterval },
-      () => { this.cache.delete(key) },
-    )
-    return entry.result
+    this.bustimes = new Provider('bustimes', state?.storage.kv)
+    this.bluebird = new Provider('bluebird', state?.storage.kv)
+    this.edinburgh = new Provider('edinburgh', state?.storage.kv)
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -50,18 +41,19 @@ export class BusTracker {
     }
 
     if (url.pathname === '/api/buses') {
-      return json(await this.cached('buses', () => fetchBuses(
+      return json(await fetchBuses(
+        this.bustimes, this.bluebird, this.edinburgh,
         env.EDINBURGH_TRACKER_API_BASE_URL,
         env.EDINBURGH_TRACKER_API_KEY,
         env.EDINBURGH_TRACKER_USER_KEY,
-      )))
+      ))
     }
 
     if (url.pathname === '/api/departures') {
       const code = url.searchParams.get('stop')
       const stop = winchburghStops.find(({ id }) => id === code)
       if (!stop) return json({ status: 'error', message: 'This bus stop is not available.' }, 404)
-      return json(await this.cached(stop.id, () => fetchDepartures(stop.id)))
+      return json(await fetchDepartures(stop, this.bustimes, this.bluebird))
     }
 
     return json({ status: 'error', message: 'Unknown endpoint.' }, 404)

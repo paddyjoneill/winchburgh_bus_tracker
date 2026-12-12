@@ -13,13 +13,20 @@ By default the app checks [Midland Bluebird](https://www.mcgillsscotlandeast.co.
 
 Select a map marker or use the **Bus stop** list to see upcoming X19 and X38 departures. The selected stop refreshes every 15 seconds. The app combines Bustimes with live X38 estimates from Midland Bluebird’s stop boards. A late X38 can still appear after its scheduled time if the operator continues to predict it. Minute countdowns are approximate.
 
+## Refresh and outages
+
+The tracker only requests data while the page is visible. A single Cloudflare Durable Object shares in-flight requests and caches each provider’s results in memory for 15 seconds, separately for positions and each selected stop. Cache expiry and retry deadlines never trigger background requests.
+
+After a failure, the affected feed waits 15 seconds before the next attempt, doubling the delay up to five minutes. A successful request resets the delay. HTTP 429 or a future Retry-After pauses requests across the affected provider, including other stops, for at least the specified delay. Cloudflare stores that deadline across object restarts. Wrangler configures the binding and SQLite-backed class on deployment.
+
+When a position feed fails, dashed markers show the last known positions for up to two minutes from the last successful fetch. A successful empty response clears the markers immediately. If one departure source fails, the tracker shows the remaining results with a warning.
+
 ## Connect Edinburgh Travel Tracker
 
 1. Open [Edinburgh Travel Tracker](https://www.edinburghtraveltracker.com/#/liveDepartures) and select **API Keys** in the footer. Request access to the `AreaSearch` vehicle positions endpoint for the X38 and X19 around Winchburgh. Ask for the HTTPS base URL and the required credentials.
 2. Copy `.env.example` to `.env.local`. Set `EDINBURGH_TRACKER_API_BASE_URL` to the supplied URL prefix before `AreaSearch`. If the provider supplies a separate URL path token, set `EDINBURGH_TRACKER_API_KEY`. If it supplies a `User_Key` header value, set `EDINBURGH_TRACKER_USER_KEY`.
 3. Restart Vite. The page checks for nearby vehicles every 15 seconds. An empty list means the feed returned no matching vehicles in the configured area.
 
-Polling pauses when the page is hidden and resumes immediately when visible. A single named Cloudflare Durable Object shares in-flight requests and caches results in memory for 15 seconds, separately for positions and each requested stop. Cache expiry does no work until the next request. Restarting the object clears the cache. Wrangler configures the binding and SQLite-backed class on deployment.
 
 The development and preview servers use the same handler as the Cloudflare Worker for `/api/buses` and `/api/departures?stop=<NaPTAN code>`. Edinburgh Travel Tracker credentials are optional and stay server-side.
 
