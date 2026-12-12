@@ -74,6 +74,7 @@ h1 {
 }
 
 .bus-map {
+  position: relative;
   overflow: hidden;
   margin-bottom: 1rem;
   border: 1px solid #ccd7e0;
@@ -85,14 +86,45 @@ h1 {
   height: clamp(22rem, 60vh, 36rem);
 }
 
+.route-key {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: white;
+  box-shadow: 0 1px 5px #172c4333;
+  font-size: 0.875rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.route-key span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.route-key span::before {
+  content: '';
+  width: 2rem;
+  border-top: 4px solid #00866a;
+}
+
+.route-key span:last-child::before {
+  border-top: 4px dashed #244eac;
+}
+
 .bus-marker {
   z-index: 2;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.35rem;
+  min-width: 3.5rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.5rem;
   border: 2px solid white;
-  border-radius: 1rem;
-  background: #244e7d;
+  border-radius: 0.5rem 0.75rem 0.3rem 0.3rem;
+  background-color: #244eac;
   box-shadow: 0 2px 6px #172c4352;
   color: white;
   font-size: 0.875rem;
@@ -102,7 +134,31 @@ h1 {
 }
 
 .bus-marker[data-route='X19'] {
-  background: #00644f;
+  background-color: #00644f;
+}
+
+.bus-marker:is(:hover, :focus-visible) {
+  z-index: 3;
+}
+
+.bus-marker::before,
+.bus-marker::after {
+  content: '';
+  position: absolute;
+  bottom: -0.45rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #dce5ef 0 28%, #17283a 32%);
+  box-shadow: 0 0 0 1.5px white;
+}
+
+.bus-marker::before {
+  left: 0.5rem;
+}
+
+.bus-marker::after {
+  right: 0.5rem;
 }
 
 .stop-marker {

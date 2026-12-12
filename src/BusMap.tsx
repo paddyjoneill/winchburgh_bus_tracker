@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { layers, namedFlavor } from '@protomaps/basemaps'
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
-import type { LngLatBoundsLike } from 'maplibre-gl'
+import type { LayerSpecification, LngLatBoundsLike } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import type { BusPosition } from './buses'
 import { winchburghStops } from './stops'
@@ -10,8 +10,33 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 setWorkerUrl(workerUrl)
 
 const winchburghBounds: LngLatBoundsLike = [[-3.480, 55.952], [-3.446, 55.969]]
-const basemapBounds: [number, number, number, number] = [-3.66, 55.84, -3.05, 56.02]
+const basemapBounds: [number, number, number, number] = [-3.84, 55.84, -3.05, 56.02]
 const panBounds: LngLatBoundsLike = [[-3.89, 55.69], [-2.82, 56.17]]
+
+function mapLayers(): LayerSpecification[] {
+  const base = layers('basemap', namedFlavor('light'), { lang: 'en' })
+  const labels = base.findIndex(layer => layer.type === 'symbol')
+  const routeLayers: LayerSpecification[] = [
+    {
+      id: 'x19',
+      type: 'line',
+      source: 'routes',
+      filter: ['==', ['get', 'route'], 'X19'],
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#00866a', 'line-width': 5 },
+    },
+    {
+      id: 'x38',
+      type: 'line',
+      source: 'routes',
+      filter: ['==', ['get', 'route'], 'X38'],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#244eac', 'line-width': 4, 'line-dasharray': [3, 2] },
+    },
+  ]
+  base.splice(labels < 0 ? base.length : labels, 0, ...routeLayers)
+  return base
+}
 
 function destinationCode(destination: string) {
   const place = destination
@@ -57,6 +82,11 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
           glyphs: `${basemap}fonts/{fontstack}/{range}.pbf`,
           sprite: `${basemap}sprites/light`,
           sources: {
+            routes: {
+              type: 'geojson',
+              data: new URL('../routes.geojson', basemap).href,
+              attribution: 'Routes: <a href="https://bustimes.org/services/x19-winchburgh-edinburgh">Bustimes</a> · <a href="https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38">Midland Bluebird</a>',
+            },
             basemap: {
               type: 'vector',
               tiles: [`${basemap}tiles/{z}/{x}/{y}.mvt`],
@@ -66,7 +96,7 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
               attribution: '<a href="https://protomaps.com/">Protomaps</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
             },
           },
-          layers: layers('basemap', namedFlavor('light'), { lang: 'en' }),
+          layers: mapLayers(),
         },
       })
     } catch {
@@ -155,6 +185,12 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
   return (
     <section className="bus-map" aria-label="Map of buses and bus stops">
       <div className="bus-map-canvas" ref={container} hidden={unavailable} />
+      {!unavailable && (
+        <div className="route-key">
+          <span>X19</span>
+          <span>X38</span>
+        </div>
+      )}
       {unavailable && <p className="map-unavailable" role="status">The map couldn’t load. Bus positions are listed below.</p>}
     </section>
   )

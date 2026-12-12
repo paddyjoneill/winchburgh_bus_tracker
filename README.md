@@ -43,12 +43,14 @@ To check the deployment locally, run `pnpm build` followed by `pnpm exec wrangle
 
 ## Basemap
 
-MapLibre reads the bundled vector tiles, label fonts and icons in `public/basemap`. Vite copies them to `dist/basemap` for static hosting. The map opens on Winchburgh. Zoom out to see Linlithgow, Livingston and Edinburgh. The vector tiles go through zoom 15.
+MapLibre reads the bundled vector tiles, label fonts and icons in `public/basemap`. Vite copies them to `dist/basemap` for static hosting. The map opens on Winchburgh. Zoom out to see Falkirk, Linlithgow, Livingston and Edinburgh. The vector tiles go through zoom 15.
+
+`public/routes.geojson` contains the [X19 geometry from Bustimes](https://bustimes.org/services/78620.json) and the [X38 lines from Midland Bluebird](https://www.mcgillsscotlandeast.co.uk/_ajax/lines/map/MBLB/X38), retrieved on 12 December 2026. These static lines include route variants and both directions.
 
 To refresh the map, extract the same region from a newer [Protomaps daily build](https://maps.protomaps.com/builds/), download the [basemap assets](https://github.com/protomaps/basemaps-assets), and export to a fresh directory.
 
 ```sh
-pmtiles extract <build-url> lothians.pmtiles --bbox=-3.66,55.84,-3.05,56.02 --maxzoom=15
+pmtiles extract <build-url> lothians.pmtiles --bbox=-3.84,55.84,-3.05,56.02 --maxzoom=15
 node scripts/export-basemap.mjs lothians.pmtiles basemaps-assets-main updated-basemap
 ```
 
