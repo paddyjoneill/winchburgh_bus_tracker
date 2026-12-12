@@ -109,6 +109,9 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
 
     map.addControl(new NavigationControl({ showCompass: false }))
     map.touchZoomRotate.disableRotation()
+    map.on('rotate', () => {
+      element.style.setProperty('--map-bearing', `${map.getBearing()}deg`)
+    })
     mapRef.current = map
 
     const stopMarkers = stopMarkersRef.current
@@ -170,8 +173,17 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
 
       active.add(key)
       marker.setLngLat([bus.longitude, bus.latitude])
-      marker.getElement().textContent = markerLabel
-      marker.getElement().setAttribute('aria-label', `${markerLabel}${destination} · ${bus.name}`)
+      const button = marker.getElement()
+      button.textContent = markerLabel
+      let direction = ''
+      if (bus.heading !== undefined) {
+        const arrow = document.createElement('span')
+        arrow.className = 'bus-heading'
+        arrow.style.setProperty('--heading', `${bus.heading}deg`)
+        button.append(arrow)
+        direction = ` · heading ${Math.round(bus.heading)}°`
+      }
+      button.setAttribute('aria-label', `${markerLabel}${destination} · ${bus.name}${direction}`)
       marker.getPopup().setText(`${bus.route}${destination} · ${bus.name}`)
     }
 
@@ -191,7 +203,7 @@ export default function BusMap({ buses, selectedStopId, onStopSelect }: BusMapPr
           <span>X38</span>
         </div>
       )}
-      {unavailable && <p className="map-unavailable" role="status">The map couldn’t load. Bus positions are listed below.</p>}
+      {unavailable && <p className="map-unavailable" role="status">The map couldn’t load. Choose a stop below to see departures.</p>}
     </section>
   )
 }

@@ -1,10 +1,11 @@
 import type { BusPosition } from './buses.ts'
 
 export type Departure = {
-  id: number
+  id: number | string
   route: BusPosition['route']
   destination: string
   due: string
+  scheduled?: string
   live: boolean
 }
 

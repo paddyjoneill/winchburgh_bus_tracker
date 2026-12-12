@@ -7,6 +7,10 @@ const bounds = { north: 55.984, south: 55.937, east: -3.425, west: -3.505 }
 const x19Url = 'https://bustimes.org/vehicles.json?service=78620'
 const x38Url = 'https://www.mcgillsscotlandeast.co.uk/_ajax/lines/vehicles?lines%5B0%5D=MESC:X38&lines%5B1%5D=MBLB:X38'
 
+function readHeading(value: unknown) {
+  if (typeof value === 'number' && value >= 0 && value <= 360) return value % 360
+}
+
 function readPoint(coordinates: unknown) {
   if (!Array.isArray(coordinates)) return
   const [longitude, latitude] = coordinates
@@ -58,7 +62,7 @@ function readBustimesPositions(payload: unknown): BusPosition[] {
   for (const item of payload as unknown[]) {
     if (!item || typeof item !== 'object') continue
 
-    const { id, service_id, coordinates, vehicle, destination } = item as Record<string, unknown>
+    const { id, service_id, coordinates, vehicle, destination, heading } = item as Record<string, unknown>
     if (service_id !== 78620 || typeof id !== 'number' || !Number.isInteger(id)) continue
     const point = readPoint(coordinates)
     if (!point) continue
@@ -67,6 +71,7 @@ function readBustimesPositions(payload: unknown): BusPosition[] {
     buses.set(id, {
       id: String(id),
       route: 'X19',
+      heading: readHeading(heading),
       name: typeof name === 'string' && name.trim() ? name.trim() : String(id),
       destination: typeof destination === 'string' ? destination.trim() || undefined : undefined,
       ...point,
@@ -97,6 +102,7 @@ function readBluebirdPositions(payload: unknown): BusPosition[] {
     buses.set(id, {
       id,
       route: 'X38',
+      heading: readHeading(properties.bearing),
       name: typeof plate === 'string' && plate.trim() ? `${id} - ${plate.trim()}` : id,
       destination,
       ...point,

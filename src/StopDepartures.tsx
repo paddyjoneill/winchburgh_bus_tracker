@@ -57,13 +57,19 @@ function Departures({ stopId, stopName }: { stopId: string; stopName: string }) 
         </tr>
       </thead>
       <tbody>
-        {result.departures.map(({ id, route, destination, due, live }) => (
+        {result.departures.map(({ id, route, destination, due, live, scheduled }) => (
           <tr key={id}>
             <th scope="row">{route}</th>
             <td>{destination}</td>
             <td>
-              <time dateTime={due}>{departureTime.format(new Date(due))}</time>
-              <span className="departure-type">{live ? 'Live estimate' : 'Scheduled'}</span>
+              <time dateTime={due} className={live ? 'live-time' : undefined}>
+                {live && 'Live '}{departureTime.format(new Date(due))}
+              </time>
+              {live && scheduled ? (
+                <span className="departure-type">
+                  Scheduled <time dateTime={scheduled}>{departureTime.format(new Date(scheduled))}</time>
+                </span>
+              ) : !live && <span className="departure-type">Scheduled</span>}
             </td>
           </tr>
         ))}

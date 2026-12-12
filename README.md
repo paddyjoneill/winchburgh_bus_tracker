@@ -1,6 +1,6 @@
 # Winchburgh bus tracker
 
-A map and list of the latest coordinates reported for McGill’s Midland Bluebird X38 and Lothian Country X19.
+Live bus tracking and stop departures for McGill’s Midland Bluebird X38 and Lothian Country X19.
 
 ## Run locally
 
@@ -9,9 +9,9 @@ pnpm install
 pnpm dev
 ```
 
-By default the app checks [Midland Bluebird](https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38) for X38 positions and [Bustimes.org](https://bustimes.org/) for X19 positions every 15 seconds. The X38 website feed reports direction, so EDI and FAL indicate travel towards Edinburgh and Falkirk. Use **Show sample positions** to try the list with an example bus on each route.
+By default the app checks [Midland Bluebird](https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38) for X38 positions and [Bustimes.org](https://bustimes.org/) for X19 positions every 15 seconds. The X38 website feed reports direction, so EDI and FAL indicate travel towards Edinburgh and Falkirk.
 
-Select a map marker or use the **Bus stop** list to see upcoming X19 and X38 departures. The selected stop refreshes every 15 seconds. Times are labelled **Live estimate** when Bustimes supplies a prediction and **Scheduled** when it supplies a timetable time.
+Select a map marker or use the **Bus stop** list to see upcoming X19 and X38 departures. The selected stop refreshes every 15 seconds. The app combines Bustimes with live X38 estimates from Midland Bluebird’s stop boards. A late X38 can still appear after its scheduled time if the operator continues to predict it. Minute countdowns are approximate.
 
 ## Connect Edinburgh Travel Tracker
 

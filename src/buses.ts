@@ -15,6 +15,7 @@ export type BusPosition = {
   id: string
   name: string
   destination?: string
+  heading?: number
   latitude: number
   longitude: number
 }
