@@ -1,0 +1,22 @@
+:root {
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: #182332;
+  background: #f2f5f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #2563a8;
+  outline-offset: 3px;
+}
