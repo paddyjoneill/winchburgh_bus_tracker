@@ -2,6 +2,8 @@ import { positionLifetime, refreshInterval } from '../src/buses.ts'
 import type { BusPosition } from '../src/buses.ts'
 import type { Departure } from '../src/stops.ts'
 
+const initialRetryDelay = 15_000
+
 export type CooldownStorage = {
   get(key: string): number | undefined
   put(key: string, value: number): void
@@ -86,7 +88,7 @@ export class Provider {
       entry.error = undefined
       return value
     }).catch(error => {
-      const delay = Math.min(refreshInterval * 2 ** entry.failures, 300_000)
+      const delay = Math.min(initialRetryDelay * 2 ** entry.failures, 300_000)
       entry.failures += 1
       console.warn(this.key, 'feed request failed', error instanceof ProviderError ? error.status : 'network or parsing error')
       entry.retryAt = Date.now() + delay

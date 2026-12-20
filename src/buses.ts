@@ -1,4 +1,4 @@
-export const refreshInterval = 15_000
+export const refreshInterval = 10_000
 
 export const positionLifetime = 120_000
 

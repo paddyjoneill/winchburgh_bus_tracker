@@ -9,13 +9,13 @@ pnpm install
 pnpm dev
 ```
 
-By default the app checks [Midland Bluebird](https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38) for X38 positions and [Bustimes.org](https://bustimes.org/) for X19 positions every 15 seconds. The X38 website feed reports direction, so EDI and FAL indicate travel towards Edinburgh and Falkirk.
+By default the app checks [Midland Bluebird](https://www.mcgillsscotlandeast.co.uk/services/MBLB/X38) for X38 positions and [Bustimes.org](https://bustimes.org/) for X19 positions every 10 seconds. The X38 website feed reports direction, so EDI and FAL indicate travel towards Edinburgh and Falkirk.
 
-Select a map marker or use the **Bus stop** list to see upcoming X19 and X38 departures. The selected stop refreshes every 15 seconds. The app combines Bustimes with live X38 estimates from Midland Bluebird’s stop boards. A late X38 can still appear after its scheduled time if the operator continues to predict it. Minute countdowns are approximate.
+Select a map marker or use the **Bus stop** list to see upcoming X19 and X38 departures. The selected stop refreshes every 10 seconds. The app combines Bustimes with live X38 estimates from Midland Bluebird’s stop boards. A late X38 can still appear after its scheduled time if the operator continues to predict it. Minute countdowns are approximate.
 
 ## Refresh and outages
 
-The tracker only requests data while the page is visible. A single Cloudflare Durable Object shares in-flight requests and caches each provider’s results in memory for 15 seconds, separately for positions and each selected stop. Cache expiry and retry deadlines never trigger background requests.
+The tracker only requests data while the page is visible. A single Cloudflare Durable Object shares in-flight requests and caches each provider’s results in memory for 10 seconds, separately for positions and each selected stop. Cache expiry and retry deadlines never trigger background requests.
 
 After a failure, the affected feed waits 15 seconds before the next attempt, doubling the delay up to five minutes. A successful request resets the delay. HTTP 429 or a future Retry-After pauses requests across the affected provider, including other stops, for at least the specified delay. Cloudflare stores that deadline across object restarts. Wrangler configures the binding and SQLite-backed class on deployment.
 
@@ -25,7 +25,7 @@ When a position feed fails, dashed markers show the last known positions for up 
 
 1. Open [Edinburgh Travel Tracker](https://www.edinburghtraveltracker.com/#/liveDepartures) and select **API Keys** in the footer. Request access to the `AreaSearch` vehicle positions endpoint for the X38 and X19 around Winchburgh. Ask for the HTTPS base URL and the required credentials.
 2. Copy `.env.example` to `.env.local`. Set `EDINBURGH_TRACKER_API_BASE_URL` to the supplied URL prefix before `AreaSearch`. If the provider supplies a separate URL path token, set `EDINBURGH_TRACKER_API_KEY`. If it supplies a `User_Key` header value, set `EDINBURGH_TRACKER_USER_KEY`.
-3. Restart Vite. The page checks for nearby vehicles every 15 seconds. An empty list means the feed returned no matching vehicles in the configured area.
+3. Restart Vite. The page checks for nearby vehicles every 10 seconds. An empty list means the feed returned no matching vehicles in the configured area.
 
 
 The development and preview servers use the same handler as the Cloudflare Worker for `/api/buses` and `/api/departures?stop=<NaPTAN code>`. Edinburgh Travel Tracker credentials are optional and stay server-side.
